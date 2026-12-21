@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Rename the company everywhere: the page text, the web address, the folder
+# and the GitHub repo. The current name and address are read from brand.env.
+#
+#   scripts/rename "New Name"                      # slug becomes new-name
+#   scripts/rename "New Name" --slug newname       # choose the slug yourself
+#   scripts/rename --domain newname.co.uk          # move to your own domain
+#   scripts/rename "New Name" --domain newname.co.uk
+#   add --dry-run to any of these to see what would change, and change nothing
+#
+# The slug is the folder name, the GitHub repo name and, until you have a
+# domain, the address: https://conor-mcnally.github.io/<slug>/
+# Afterwards, look over the changes, then commit and push to publish them.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+# shellcheck source=/dev/null
+source brand.env
+old_name="$NAME" old_slug="$SLUG" old_url="$URL"
+
+new_name="" new_slug="" domain="" dry=0
+while (($#)); do
+  case "$1" in
+    --slug) new_slug="$2"; shift 2 ;;
+    --domain) domain="${2#http*://}"; domain="${domain%/}"; shift 2 ;;
+    --dry-run) dry=1; shift ;;
+    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "Unknown option: $1" >&2; exit 2 ;;
+    *) new_name="$1"; shift ;;
+  esac
+done
+[[ -z "$new_name" && -z "$domain" ]] && { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+
+new_name="${new_name:-$old_name}"
+if [[ -z "$new_slug" ]]; then
+  if [[ "$new_name" == "$old_name" ]]; then new_slug="$old_slug"
+  else new_slug="$(printf '%s' "$new_name" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')"
+  fi
+fi
+[[ "$new_slug" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "Slug must be lowercase letters, numbers and dashes: $new_slug" >&2; exit 2; }
+
+owner="$(git remote get-url origin | sed -E 's#.*github.com[:/]([^/]+)/.*#\1#')"
+if [[ -n "$domain" ]]; then new_url="https://$domain/"
+elif [[ "$old_url" == "https://$owner.github.io/$old_slug/" ]]; then new_url="https://$owner.github.io/$new_slug/"
+else new_url="$old_url"  # already on its own domain: keep it
+fi
+old_base="${old_url#https://*/}"; old_base="/${old_base}"
+new_base="${new_url#https://*/}"; new_base="/${new_base}"
+
+echo "Name:    $old_name → $new_name"
+echo "Slug:    $old_slug → $new_slug"
+echo "Address: $old_url → $new_url"
+((dry)) && { echo "(dry run: nothing changed)"; exit 0; }
+
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "There are uncommitted changes. Commit or stash them first, so the rename is easy to review." >&2
+  exit 1
+fi
+
+# 1. Text in every tracked file (brand.env last, via the same replacements)
+export OLD_NAME="$old_name" NEW_NAME="$new_name" OLD_URL="$old_url" NEW_URL="$new_url" \
+       OLD_BASE="$old_base" NEW_BASE="$new_base" OLD_SLUG="$old_slug" NEW_SLUG="$new_slug"
+git ls-files -z | grep -zvE '\.(woff2|png|jpe?g|gif|ico)$' | grep -zv '^scripts/rename$' | xargs -0 perl -pi -e '
+  s/\Q$ENV{OLD_URL}\E/$ENV{NEW_URL}/g;
+  s/<base href="\Q$ENV{OLD_BASE}\E">/<base href="$ENV{NEW_BASE}">/g;
+  s/^SLUG="\Q$ENV{OLD_SLUG}\E"/SLUG="$ENV{NEW_SLUG}"/;
+  s/\Q$ENV{OLD_NAME}\E/$ENV{NEW_NAME}/g;
+'
+echo "✓ Updated the files"
+
+# 2. GitHub repo, and the custom domain if there is one
+if [[ "$new_slug" != "$old_slug" ]]; then
+  gh repo rename "$new_slug" --repo "$owner/$old_slug" --yes
+  git remote set-url origin "https://github.com/$owner/$new_slug.git"
+  echo "✓ Renamed the GitHub repo to $owner/$new_slug"
+fi
+if [[ -n "$domain" ]]; then
+  gh api -X PUT "repos/$owner/$new_slug/pages" -f cname="$domain" >/dev/null
+  echo "✓ Set the GitHub Pages domain to $domain (point its DNS at GitHub Pages, then turn on HTTPS in the repo's Pages settings)"
+fi
+
+# 3. Folder
+if [[ "$new_slug" != "$old_slug" ]]; then
+  new_root="$(dirname "$root")/$new_slug"
+  [[ -e "$new_root" ]] && { echo "Not moving the folder: $new_root already exists" >&2; exit 1; }
+  mv "$root" "$new_root"
+  echo "✓ Moved the folder to $new_root"
+  root="$new_root"
+fi
+
+echo
+echo "Next: look over the changes (cd \"$root\" && git diff), then commit and push to publish."
+[[ "$new_name" != "$old_name" ]] && echo "The logo tile, favicon and hero use silver's symbol (Ag, 47). Redraw them if the new name drops the silver idea."
+exit 0
