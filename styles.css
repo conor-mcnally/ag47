@@ -229,7 +229,6 @@ p { margin: 0; }
   padding: clamp(2rem, 4vw, 3rem) 0;
 }
 .work + .work { border-top: 1px solid var(--line); }
-.feature + .work { border-top: 0; }
 .work.flip .work-text { order: 2; }
 .meta { display: flex; align-items: center; gap: .7rem; color: var(--muted); margin-bottom: .9rem; }
 .badge { padding: .2rem .6rem; border-radius: 999px; background: var(--silver-2); color: var(--ink-2); font-weight: 600; font-size: .72rem; }
@@ -288,13 +287,6 @@ p { margin: 0; }
 .task::before { content: ""; position: absolute; left: 0; top: .45rem; width: 10px; height: 10px; border-radius: 3px; border: 1.5px solid var(--silver-3); }
 .task.done { color: var(--muted); text-decoration: line-through; }
 .task.done::before { background: var(--accent); border-color: var(--accent); }
-.note { padding: 1.2rem 1.35rem 1.4rem; }
-.props { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1.25rem; margin: 0 0 1.1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
-.props dt { color: var(--muted); }
-.props dd { margin: 0; color: var(--ink); }
-.pill { background: var(--accent-soft); color: var(--accent); padding: .05rem .5rem; border-radius: 99px; }
-.note-title { font: 700 1.35rem var(--display); margin-bottom: .4rem; }
-.note-text { color: var(--ink-2); font-size: .95rem; }
 
 /* Process */
 .steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; counter-reset: s; }

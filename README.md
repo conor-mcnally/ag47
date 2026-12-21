@@ -1,6 +1,6 @@
 # Ag47
 
-Company website for Ag47 (working name): a software studio with its own products (LifeOS, journalOS) and services for businesses (websites, apps, automation). Plain HTML, CSS and a little JavaScript, no build step.
+Company website for Ag47 (working name): a software studio with its own products (LifeOS) and services for businesses (websites, apps, automation). Plain HTML, CSS and a little JavaScript, no build step.
 
 Live at https://conor-mcnally.github.io/ag47/
 
